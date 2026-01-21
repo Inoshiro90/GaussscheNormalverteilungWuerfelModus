@@ -1,13 +1,38 @@
 function calculate() {
+	const preset = document.getElementById('sigmaPreset').value;
 	const min = parseInt(minValue.value, 10);
 	const max = parseInt(maxValue.value, 10);
 	const categories = getCategories();
 	const meanIndex = parseInt(meanSelect.value, 10);
+	const enforceMinOne = minOneCheckbox.checked;
 
 	if (categories.length === 0 || isNaN(meanIndex)) return;
 
 	const totalSlots = max - min + 1;
-	const sigma = totalSlots / 6;
+
+	let sigmaFactor;
+
+	switch (preset) {
+		case 'sehr steil':
+			sigmaFactor = 10;
+			break;
+		case 'steil':
+			sigmaFactor = 8;
+			break;
+		case 'flach':
+			sigmaFactor = 4;
+			break;
+		case 'sehr flach':
+			sigmaFactor = 2;
+			break;
+		case 'normal':
+		default:
+			sigmaFactor = 6;
+	}
+
+	console.log('Sigma Factor:', preset, sigmaFactor);
+
+	const sigma = totalSlots / sigmaFactor;
 
 	// Mittelpunkt der gewählten Kategorie
 	const mean = min + (meanIndex + 0.5) * (totalSlots / categories.length);
@@ -27,66 +52,97 @@ function calculate() {
 	}
 
 	// Schritt 2: Normieren
-	probs = probs.map((p) => p / totalProb);
-	totalProb = 1;
+	// if (normalize) {
+	// 	probs = probs.map((p) => p / totalProb);
+	// 	totalProb = 1;
+	// }
 
 	// Schritt 3: Slots berechnen
-	const rawSlots = probs.map((p) => p * totalSlots);
-	let slots = rawSlots.map((p) => Math.max(1, Math.floor(p)));
+	const EPS = 1e-6;
 
+	const rawSlots = probs.map((p) => (p < EPS ? 0 : p * totalSlots));
+	// const rawSlots = probs.map((p) => p * totalSlots);
+
+	let slots = rawSlots.map((v) => Math.floor(v));
+
+	if (enforceMinOne) {
+		slots = slots.map((v) => Math.max(1, v));
+	}
+
+	// Differenz ausgleichen (immer!)
 	let used = slots.reduce((a, b) => a + b, 0);
-	let diff = used - totalSlots;
+	let diff = totalSlots - used;
 
-	if (diff > 0) {
-		const order = rawSlots
-			.map((v, i) => ({v, i}))
-			.sort((a, b) => b.v - a.v)
-			.map((o) => o.i);
+	// Bruchteile für gerechte Verteilung
+	const order = rawSlots
+		.map((v, i) => ({
+			i,
+			frac: v - Math.floor(v),
+			raw: v,
+		}))
+		.filter((o) => enforceMinOne || o.raw >= 1)
+		.sort((a, b) => b.frac - a.frac);
 
-		for (let idx of order) {
-			if (diff === 0) break;
-			if (slots[idx] > 1) {
-				slots[idx]--;
-				diff--;
-			}
-		}
+	// Slots erhöhen
+	let idx = 0;
+	while (diff > 0 && order.length > 0) {
+		slots[order[idx % order.length].i]++;
+		diff--;
+		idx++;
 	}
 
-	if (diff < 0) {
-		const order = rawSlots
-			.map((v, i) => ({v, i}))
-			.sort((a, b) => b.v - a.v)
-			.map((o) => o.i);
-
-		diff = Math.abs(diff);
-
-		for (let idx of order) {
-			if (diff === 0) break;
-			slots[idx]++;
-			diff--;
+	// Slots reduzieren (aber nie unter 1, falls enforceMinOne)
+	idx = order.length - 1;
+	while (diff < 0 && order.length > 0) {
+		const i = order[idx].i;
+		if (!enforceMinOne || slots[i] > 1) {
+			slots[i]--;
+			diff++;
 		}
+		idx--;
+		if (idx < 0) idx = order.length - 1;
 	}
-
 	// Schritt 4: Zahlenbereiche vergeben
 	let current = min;
 	let results = [];
 
 	for (let i = 0; i < categories.length; i++) {
 		const count = slots[i];
+
+		if (count === 0) {
+			results.push({
+				name: categories[i],
+				from: null,
+				to: null,
+				slots: 0,
+				percent: (probs[i] * 100).toFixed(2),
+			});
+			continue;
+		}
+
 		const from = current;
-		const to = count > 0 ? current + count - 1 : current - 1;
+		const to = current + count - 1;
 
 		results.push({
 			name: categories[i],
-			from: from,
-			to: to,
+			from,
+			to,
 			slots: count,
 			percent: (probs[i] * 100).toFixed(2),
 		});
 
 		current = to + 1;
 	}
-
+	// Sicherheitscheck: Skala vollständig belegt?
+	if (current !== max + 1) {
+		console.warn(
+			'Skala nicht vollständig belegt:',
+			'current =',
+			current,
+			'expected =',
+			max + 1,
+		);
+	}
 	// Ausgabe
 	const jsonObject = {};
 	results.forEach((r, i) => {
@@ -94,7 +150,7 @@ function calculate() {
 	});
 
 	jsonOutput.value = JSON.stringify(jsonObject, null, 2);
-	
+
 	// Formatierung anpassen
 	jsonOutput.value = jsonOutput.value.replace(/"([^"]+)":/g, '$1:');
 	const regex = /"(-?[0-9]+\.{0,1}[0-9]*)"/g;

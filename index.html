@@ -15,14 +15,14 @@
 	<h2 class=" mb-4">Gaußsche Normalverteilung – Würfel-Modus</h2>
 
 	<div class="row">
-		<div class="col-md-6">
+		<div class="col-md-6 mb-4">
 			<div class="form-group">
 				<label for="minValue">Minimalwert der Skala</label>
 				<input type="number" id="minValue" value="1" class="form-control">
 			</div>
 		</div>
 
-		<div class="col-md-6">
+		<div class="col-md-6 mb-4">
 			<div class="form-group">
 				<label for="maxValue">Maximalwert der Skala</label>
 				<input type="number" id="maxValue" value="100" class="form-control">
@@ -30,19 +30,18 @@
 		</div>
 	</div>
 
-	<div class="form-group">
+	<div class="form-group mb-4">
 		<label for="categories">Kategorien (kommagetrennt)</label>
 		<input type="text" id="categories" placeholder="Sehr klein, Klein, Mittel, Groß, Sehr groß"
 			class="form-control">
 	</div>
 
-	<div class="form-group">
-		<label for="meanSelect">Normalpunkt (Mittelwert)</label>
-		<select id="meanSelect" class="form-control"></select>
-	</div>
-
 	<div class="row">
-		<div class="form-group col-md-6">
+		<div class="form-group col-md-6 mb-4">
+			<label for="meanSelect">Normalpunkt (Mittelwert)</label>
+			<select id="meanSelect" class="form-control"></select>
+		</div>
+		<div class="form-group col-md-2 mb-4">
 			<label for="sigmaPreset">Verteilungsform</label>
 			<select id="sigmaPreset" class="form-control">
 				<option value="sehr steil">Sehr steil</option>
@@ -52,28 +51,30 @@
 				<option value="sehr flach">Sehr flach</option>
 			</select>
 		</div>
-		<div class="col-md-6 d-flex align-items-center">
+		<div class="col-md-2 d-flex align-items-center">
 			<div class="form-check form-switch">
 				<input class="form-check-input" type="checkbox" role="switch" id="minOneCheckbox" checked>
-				<label class="form-check-label">Jede Zelle mindestens 1</label>
+				<label class="form-check-label">Mindestens 1 Slot</label>
 			</div>
 		</div>
 	</div>
 
-	<button class="btn btn-primary mb-4" onclick="calculate()">Berechnen</button>
+
+
+	<button class="btn btn-primary mb-4 mt-4" onclick="calculate()">Berechnen</button>
 
 	<hr>
 
 	<h4>JSON-Ausgabe</h4>
-	<div class="form-group">
-		<textarea id="jsonOutput" class="form-control" readonly></textarea>
+	<div class="form-group mb-4">
+		<textarea id="jsonOutput" class="form-control" rows="5" readonly></textarea>
 	</div>
 
 	<button class="btn btn-secondary mb-4" onclick="copyJSON()">JSON kopieren</button>
 
 	<hr>
 
-	<h4>Tabelle</h4>
+	<h4 class="mt-4">Tabelle</h4>
 	<div class="table-responsive">
 		<table class="table table-bordered table-striped">
 			<thead class="thead-light">
@@ -90,8 +91,6 @@
 	</div>
 
 	<button class="btn btn-secondary" onclick="copyTable()">Tabelle kopieren</button>
-
-
 
 	<script src="scripts/erf.js"></script>
 	<script src="scripts/normalCDF.js"></script>
