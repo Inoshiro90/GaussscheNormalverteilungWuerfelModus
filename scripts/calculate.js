@@ -296,12 +296,51 @@ function calculate() {
 		return (p / activeProbSum) * 100;
 	});
 
-	/* ---------------- Slots aus Prozenten ---------------- */
+	// /* ---------------- Slots aus Prozenten ---------------- */
 
+	// const slotTargets = displayPercents.map((p) => (p / 100) * totalSlots);
+
+	// const slots = new Array(categories.length).fill(0);
+	// const remainders = [];
+	// let used = 0;
+
+	// // Floor-Zuweisung
+	// for (let i = 0; i < slotTargets.length; i++) {
+	// 	const v = Math.floor(slotTargets[i]);
+	// 	slots[i] = v;
+	// 	used += v;
+
+	// 	remainders.push({
+	// 		i,
+	// 		frac: slotTargets[i] - v,
+	// 	});
+	// }
+
+	// // enforceMinOne → exakt 1 Slot
+	// if (enforceMinOne) {
+	// 	for (let i = 0; i < slots.length; i++) {
+	// 		if (displayPercents[i] > 0 && displayPercents[i] < 1 && slots[i] === 0) {
+	// 			slots[i] = 1;
+	// 			used++;
+	// 		}
+	// 	}
+	// }
+
+	// // Rest verteilen
+	// let diff = totalSlots - used;
+	// remainders.sort((a, b) => b.frac - a.frac);
+
+	// let idx = 0;
+	// while (diff > 0 && remainders.length > 0) {
+	// 	slots[remainders[idx % remainders.length].i]++;
+	// 	diff--;
+	// 	idx++;
+	// }
+
+	// ---------------- Slots aus Prozenten ----------------
 	const slotTargets = displayPercents.map((p) => (p / 100) * totalSlots);
-
-	const slots = new Array(categories.length).fill(0);
-	const remainders = [];
+	let slots = new Array(categories.length).fill(0);
+	let remainders = [];
 	let used = 0;
 
 	// Floor-Zuweisung
@@ -309,11 +348,7 @@ function calculate() {
 		const v = Math.floor(slotTargets[i]);
 		slots[i] = v;
 		used += v;
-
-		remainders.push({
-			i,
-			frac: slotTargets[i] - v,
-		});
+		remainders.push({i, frac: slotTargets[i] - v});
 	}
 
 	// enforceMinOne → exakt 1 Slot
@@ -326,15 +361,37 @@ function calculate() {
 		}
 	}
 
-	// Rest verteilen
+	// Diff berechnen
 	let diff = totalSlots - used;
-	remainders.sort((a, b) => b.frac - a.frac);
 
+	// Rest verteilen (auf Bruchteile), aber nicht über totalSlots hinaus
+	remainders.sort((a, b) => b.frac - a.frac);
 	let idx = 0;
 	while (diff > 0 && remainders.length > 0) {
-		slots[remainders[idx % remainders.length].i]++;
+		const i = remainders[idx % remainders.length].i;
+		slots[i]++;
 		diff--;
 		idx++;
+	}
+
+	// --- Harte Korrektur: falls durch enforceMinOne zu viele Slots vergeben wurden ---
+	if (diff < 0) {
+		// Überschüssige Slots proportional reduzieren
+		let excess = -diff;
+		while (excess > 0) {
+			// Nur Kategorien >1 reduzieren, wenn enforceMinOne true
+			const candidates = slots
+				.map((v, i) => ({i, v}))
+				.filter((o) => !enforceMinOne || o.v > 1);
+
+			if (candidates.length === 0) break;
+
+			for (let c of candidates) {
+				if (excess === 0) break;
+				slots[c.i]--;
+				excess--;
+			}
+		}
 	}
 
 	/* ---------------- Zahlenbereiche ---------------- */
