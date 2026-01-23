@@ -434,8 +434,16 @@ function calculate() {
 
 	/* ---------------- Ausgabe ---------------- */
 
+	// JSON Ausgabe (nur Kategorien mit Slots > 0 exportieren)
 	const jsonObject = {};
-	results.forEach((r, i) => (jsonObject[i + 1] = r));
+	let exportIndex = 1;
+
+	results.forEach((r) => {
+		if (r.slots > 0) {
+			jsonObject[exportIndex] = r;
+			exportIndex++;
+		}
+	});
 
 	jsonOutput.value = JSON.stringify(jsonObject, null, 2)
 		.replace(/"([^"]+)":/g, '$1:')
