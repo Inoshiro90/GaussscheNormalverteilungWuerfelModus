@@ -113,7 +113,14 @@ function calculate() {
 		remainingSlots--;
 		idx++;
 	}
-	
+	// === OPTION B: Prozentwerte auf aktive Kategorien normieren ===
+	const activeProbSum = probs.reduce((sum, p, i) => (excluded[i] ? sum : sum + p), 0);
+
+	const displayPercents = probs.map((p, i) => {
+		if (excluded[i] || activeProbSum === 0) return 0;
+		return (p / activeProbSum) * 100;
+	});
+
 	// Schritt 4: Zahlenbereiche vergeben
 	let current = min;
 	let results = [];
@@ -127,7 +134,8 @@ function calculate() {
 				from: null,
 				to: null,
 				slots: 0,
-				percent: (probs[i] * 100).toFixed(2),
+				percent: displayPercents[i].toFixed(2),
+
 			});
 			continue;
 		}
@@ -140,7 +148,7 @@ function calculate() {
 			from,
 			to,
 			slots: count,
-			percent: (probs[i] * 100).toFixed(2),
+			percent: displayPercents[i].toFixed(2),
 		});
 
 		current = to + 1;
