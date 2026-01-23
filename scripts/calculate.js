@@ -57,51 +57,63 @@ function calculate() {
 	// 	totalProb = 1;
 	// }
 
-	// Schritt 3: Slots berechnen
-	const EPS = 1e-6;
+	// Schritt 3: Slots berechnen (MIT fixem Min-1-Limit)
+	const MIN_PERCENT = 1; // harte fachliche Grenze
 
-	const rawSlots = probs.map((p) => (p < EPS ? 0 : p * totalSlots));
-	// const rawSlots = probs.map((p) => p * totalSlots);
+	const rawSlots = probs.map((p) => p * totalSlots);
 
-	let slots = rawSlots.map((v) => Math.floor(v));
+	let slots = new Array(categories.length).fill(0);
+	let fixed = new Array(categories.length).fill(false);
+	let excluded = new Array(categories.length).fill(false);
 
-	if (enforceMinOne) {
-		slots = slots.map((v) => Math.max(1, v));
+	// 1. Unter-1%-Logik
+	for (let i = 0; i < probs.length; i++) {
+		const percent = probs[i] * 100;
+
+		if (percent === 0) {
+			excluded[i] = true;
+			continue;
+		}
+
+		if (percent < MIN_PERCENT) {
+			if (enforceMinOne) {
+				slots[i] = 1;
+				fixed[i] = true;
+			} else {
+				excluded[i] = true;
+			}
+		}
 	}
 
-	// Differenz ausgleichen (immer!)
-	let used = slots.reduce((a, b) => a + b, 0);
-	let diff = totalSlots - used;
+	let remainingSlots = totalSlots - slots.reduce((a, b) => a + b, 0);
 
-	// Bruchteile für gerechte Verteilung
-	const order = rawSlots
+	let variableRaw = rawSlots.map((v, i) => (fixed[i] || excluded[i] ? 0 : v));
+
+	// 3. Floor für variable Kategorien
+	for (let i = 0; i < slots.length; i++) {
+		if (!fixed[i] && !excluded[i]) {
+			const v = Math.floor(variableRaw[i]);
+			slots[i] += v;
+			remainingSlots -= v;
+		}
+	}
+
+	// 4. Bruchteile verteilen (NUR auf variable Kategorien)
+	const order = variableRaw
 		.map((v, i) => ({
 			i,
 			frac: v - Math.floor(v),
-			raw: v,
 		}))
-		.filter((o) => enforceMinOne || o.raw >= 1)
+		.filter((o) => !fixed[o.i] && !excluded[o.i])
 		.sort((a, b) => b.frac - a.frac);
 
-	// Slots erhöhen
 	let idx = 0;
-	while (diff > 0 && order.length > 0) {
+	while (remainingSlots > 0 && order.length > 0) {
 		slots[order[idx % order.length].i]++;
-		diff--;
+		remainingSlots--;
 		idx++;
 	}
-
-	// Slots reduzieren (aber nie unter 1, falls enforceMinOne)
-	idx = order.length - 1;
-	while (diff < 0 && order.length > 0) {
-		const i = order[idx].i;
-		if (!enforceMinOne || slots[i] > 1) {
-			slots[i]--;
-			diff++;
-		}
-		idx--;
-		if (idx < 0) idx = order.length - 1;
-	}
+	
 	// Schritt 4: Zahlenbereiche vergeben
 	let current = min;
 	let results = [];
